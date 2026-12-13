@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Pitný režim & Suplementy</title>
+  <title>Suplementy & Hydratace</title>
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <link rel="stylesheet" href="style.css" />
@@ -12,22 +12,26 @@
   <div class="container">
     <header class="app-header">
       <div>
-        <h1>Pitný režim & Suplementy</h1>
+        <h1>Suplementy & Hydratace</h1>
         <p id="todayInfo" class="subtitle"></p>
       </div>
-      <div class="header-actions">
-        <button id="wakeNowBtn" class="btn-primary" type="button">Právě jsem vstala</button>
-        <button id="resetDayBtn" class="btn-reset" type="button">Reset</button>
-      </div>
+      <button id="resetDayBtn" class="btn-reset" type="button">Reset dne</button>
     </header>
 
-    <div id="paceBox" class="pace-box"></div>
-
     <section class="panel">
+      <div class="control-group" style="margin-top: 0; margin-bottom: 14px;">
+        <span class="group-label">Rychlý režim</span>
+        <div class="pill-group" id="presetGroup">
+          <button class="pill" data-preset="morning" type="button">Ranní (05:30)</button>
+          <button class="pill" data-preset="night" type="button">Noční (15:30)</button>
+          <button class="pill" data-preset="off" type="button">Volno (08:00)</button>
+        </div>
+      </div>
+
       <div class="input-row">
         <label>
           Váha (kg)
-          <input type="number" id="weightInput" min="40" max="130" />
+          <input type="number" id="weightInput" min="40" max="150" />
         </label>
         <label>
           Probuzení
@@ -37,22 +41,40 @@
           Plánovaný spánek
           <input type="time" id="sleepInput" />
         </label>
+        <label id="workoutTimeWrap" class="hidden">
+          Čas tréninku
+          <input type="time" id="workoutTimeInput" />
+        </label>
+      </div>
+
+      <div class="control-group">
+        <span class="group-label">Kettlebell trénink</span>
+        <div class="pill-group" id="workoutGroup">
+          <button class="pill" data-workout="none" type="button">Volno</button>
+          <button class="pill" data-workout="kb_strength" type="button">Silový</button>
+          <button class="pill" data-workout="kb_amrap" type="button">AMRAP</button>
+          <button class="pill" data-workout="kb_emom" type="button">EMOM</button>
+        </div>
       </div>
 
       <div class="control-group">
         <span class="group-label">Stav dne</span>
         <div class="pill-group" id="tagsGroup">
-          <button class="pill" data-tag="warm_walk" type="button">Teplo / delší procházka (+300 ml)</button>
-          <button class="pill" data-tag="nausea" type="button">Citlivý žaludek</button>
+          <button class="pill" data-tag="shift_night" type="button">Noční směna</button>
+          <button class="pill" data-tag="high_fatigue" type="button">Velká únava</button>
+          <button class="pill" data-tag="hangover" type="button">Po alkoholu</button>
+          <button class="pill" data-tag="want_coffee" type="button">Dám si kávu</button>
         </div>
       </div>
     </section>
 
+    <div id="guardrailBox" class="guardrail hidden"></div>
+
     <section class="panel">
       <div class="section-header">
         <div>
-          <h2>Cíl hydratace (300 ml skleničky)</h2>
-          <p class="subtitle">Rovnoměrně od probuzení do 90 min před spánkem</p>
+          <h2>Cíl hydratace</h2>
+          <p class="subtitle">600 ml hned po probuzení, zbytek do 90 min před spánkem</p>
         </div>
         <div id="hydrationProgress" class="hydration-total">0 ml</div>
       </div>
@@ -61,7 +83,7 @@
 
     <section class="panel">
       <div class="section-header">
-        <h2>Denní plán</h2>
+        <h2>Časová osa suplementů</h2>
         <div id="suppProgress" class="supp-progress">0 / 0</div>
       </div>
       <div id="timeline" class="timeline"></div>
