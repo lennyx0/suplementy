@@ -5,9 +5,11 @@ const STORAGE_KEY = "anetHydrationAppState";
 
 const defaultState = {
   weightKg: 54,
+  pregnancyWeek: 22,
   wakeTime: "08:00",
   sleepTime: "23:00",
-  tags: [], // "warm_walk", "nausea"
+  steps: 0,
+  tags: [], // "nausea"
   completedIds: [],
   completedWater: []
 };
@@ -24,15 +26,15 @@ function saveState() {
 // ==========================================
 const itemsDB = [
   {
-    id: "prenatal",
-    name: "BrainMax Prenatal Complex",
-    dose: "3 kapsle",
+    id: "prenatal_morning",
+    name: "BrainMax Prenatal Complex (ráno)",
+    dose: "1 kapsle",
     anchor: "wake",
     offsetMin: 90,
     always: true,
     addIf: [],
     conflicts: [],
-    note: "Brát s jídlem (obsahuje D3+K2 a železo). Při citlivém žaludku lze rozdělit k jídlu."
+    note: "Brát se snídaní a Omega-3."
   },
   {
     id: "omega3",
@@ -43,7 +45,18 @@ const itemsDB = [
     always: true,
     addIf: [],
     conflicts: [],
-    note: "Společně s Prenatalem a jídlem – zlepší vstřebání vitamínů rozpustných v tucích."
+    note: "Společně s ranním Prenatalem a jídlem – zlepší vstřebání vitamínů rozpustných v tucích."
+  },
+  {
+    id: "prenatal_afternoon",
+    name: "BrainMax Prenatal Complex (odpoledne)",
+    dose: "1 kapsle",
+    anchor: "wake",
+    offsetMin: 300,
+    always: true,
+    addIf: [],
+    conflicts: [],
+    note: "Brát s obědem nebo odpoledním jídlem."
   },
   {
     id: "walk",
@@ -55,6 +68,17 @@ const itemsDB = [
     addIf: [],
     conflicts: [],
     note: "Každodenní klidná chůze na čerstvém vzduchu – podpora cirkulace, trávení a spánku."
+  },
+  {
+    id: "prenatal_evening",
+    name: "BrainMax Prenatal Complex (večer)",
+    dose: "1 kapsle",
+    anchor: "sleep",
+    offsetMin: -180,
+    always: true,
+    addIf: [],
+    conflicts: [],
+    note: "Brát s večeří (s odstupem od večerního hořčíku)."
   },
   {
     id: "anopyrin",
@@ -77,9 +101,9 @@ const itemsDB = [
     addIf: [],
     conflicts: [
       {
-        targetId: "prenatal",
+        targetId: "prenatal_evening",
         minGapMin: 120,
-        reason: "Hořčík a železo z Prenatalu si konkurují při vstřebávání – lepší nechat večer."
+        reason: "Hořčík a železo z Prenatalu si konkurují při vstřebávání – drž odstup aspoň 2 h."
       }
     ],
     note: "Večer před spaním na uvolnění svalů, křeče a kvalitnější spánek."
@@ -101,10 +125,22 @@ function minToTime(totalMin) {
   return `${h}:${m}`;
 }
 
-function calculateHydration(state, wakeMin, awakeDuration) {
-  let rawMl = state.weightKg * 35 + 300;
-  if (state.tags.includes("warm_walk")) rawMl += 300;
+function getPregnancyProfile(week) {
+  const w = Math.min(42, Math.max(1, Number(week) || 22));
+  if (w <= 13) {
+    return { week: w, trimester: 1, extraWaterMl: 200, stepsGoal: 5500, walkDose: "20–35 min" };
+  }
+  if (w <= 27) {
+    return { week: w, trimester: 2, extraWaterMl: 300, stepsGoal: 6500, walkDose: "30–45 min" };
+  }
+  if (w <= 35) {
+    return { week: w, trimester: 3, extraWaterMl: 400, stepsGoal: 5000, walkDose: "25–35 min" };
+  }
+  return { week: w, trimester: 3, extraWaterMl: 400, stepsGoal: 4000, walkDose: "15–25 min" };
+}
 
+function calculateHydration(state, profile, wakeMin, awakeDuration) {
+  const rawMl = state.weightKg * 35 + profile.extraWaterMl;
   const glassSize = 300;
   const glassCount = Math.max(4, Math.ceil(rawMl / glassSize));
   const totalMl = glassCount * glassSize;
@@ -130,6 +166,7 @@ function generateDailyPlan(state) {
   const wakeMin = timeToMin(state.wakeTime);
   const sleepMin = timeToMin(state.sleepTime);
   const awakeDuration = (sleepMin - wakeMin + 1440) % 1440 || 900;
+  const profile = getPregnancyProfile(state.pregnancyWeek);
 
   const schedule = itemsDB
     .filter(item => item.always || item.addIf.some(t => state.tags.includes(t)))
@@ -140,6 +177,7 @@ function generateDailyPlan(state) {
 
       return {
         ...item,
+        dose: item.id === "walk" ? profile.walkDose : item.dose,
         minutesFromWake,
         clockTime: minToTime(wakeMin + minutesFromWake),
         warnings: []
@@ -147,6 +185,31 @@ function generateDailyPlan(state) {
     })
     .sort((a, b) => a.minutesFromWake - b.minutesFromWake);
 
+  // Úprava poznámek při nevolnosti
+  if (state.tags.includes("nausea")) {
+    schedule.forEach(item => {
+      if (item.id.startsWith("prenatal") || item.id === "omega3") {
+        item.warnings.push("Nevolnost: nebrat nalačno, počkej na menší jídlo nebo rozděl později.");
+      }
+      if (item.id === "walk") {
+        item.warnings.push("Nevolnost: netlač na pilu – stačí krátké vyvětrání nebo odpočinek.");
+      }
+    });
+  }
+
+  // Upozornění v závěru 3. trimestru (36+ týden)
+  if (profile.week >= 36) {
+    schedule.forEach(item => {
+      if (item.id === "anopyrin") {
+        item.warnings.push("36.+ týden: ověř u gynekologa, zda už Anopyrin vysadit.");
+      }
+      if (item.id === "mg_bisglycinate") {
+        item.warnings.push("36.+ týden: ověř u gynekologa, zda už hořčík vysadit před porodem.");
+      }
+    });
+  }
+
+  // Detektor kolizí
   for (let i = 0; i < schedule.length; i++) {
     const a = schedule[i];
     for (let j = i + 1; j < schedule.length; j++) {
@@ -161,10 +224,11 @@ function generateDailyPlan(state) {
   }
 
   return {
+    profile,
     wakeMin,
     awakeDuration,
     awakeHours: (awakeDuration / 60).toFixed(1),
-    hydration: calculateHydration(state, wakeMin, awakeDuration),
+    hydration: calculateHydration(state, profile, wakeMin, awakeDuration),
     schedule
   };
 }
@@ -173,13 +237,17 @@ function generateDailyPlan(state) {
 // 4. VYKRESLENÍ UI A OVLÁDÁNÍ
 // ==========================================
 const weightInput = document.getElementById("weightInput");
+const weekInput = document.getElementById("weekInput");
 const wakeInput = document.getElementById("wakeInput");
 const sleepInput = document.getElementById("sleepInput");
+const stepsInput = document.getElementById("stepsInput");
 
 function syncControls() {
   weightInput.value = userState.weightKg;
+  weekInput.value = userState.pregnancyWeek;
   wakeInput.value = userState.wakeTime;
   sleepInput.value = userState.sleepTime;
+  stepsInput.value = userState.steps;
 
   document.querySelectorAll("#tagsGroup .pill").forEach(btn => {
     btn.classList.toggle("active", userState.tags.includes(btn.dataset.tag));
@@ -198,8 +266,9 @@ function render() {
   const isAwakeWindow = nowFromWake <= plan.awakeDuration;
 
   document.getElementById("todayInfo").textContent =
-    `${days[now.getDay()]} • Bdění: ${plan.awakeHours} h`;
+    `${days[now.getDay()]} • ${plan.profile.week}. týden (${plan.profile.trimester}. trimestr) • Bdění: ${plan.awakeHours} h`;
 
+  // Hydratace a skluz
   const activeWaterDone = plan.hydration.slots.filter(s => userState.completedWater.includes(s.id));
   const drunkCount = activeWaterDone.length;
   const totalCount = plan.hydration.slots.length;
@@ -253,6 +322,19 @@ function render() {
     `;
   }).join("");
 
+  // Kroky
+  const steps = Number(userState.steps) || 0;
+  const goal = plan.profile.stepsGoal;
+  const pct = Math.min(100, Math.round((steps / goal) * 100));
+
+  document.getElementById("stepsProgress").textContent =
+    `${steps.toLocaleString("cs-CZ")} / ${goal.toLocaleString("cs-CZ")} (${pct} %)`;
+
+  const stepsBar = document.getElementById("stepsBar");
+  stepsBar.style.width = `${pct}%`;
+  stepsBar.classList.toggle("done", steps >= goal);
+
+  // Suplementy a denní plán
   const activeDone = plan.schedule.filter(i => userState.completedIds.includes(i.id)).length;
   document.getElementById("suppProgress").textContent = `${activeDone} / ${plan.schedule.length} splněno`;
 
@@ -293,12 +375,14 @@ document.getElementById("wakeNowBtn").addEventListener("click", () => {
   const nowMin = now.getHours() * 60 + now.getMinutes();
   userState.wakeTime = minToTime(nowMin);
   userState.sleepTime = minToTime(nowMin + 15 * 60);
+  userState.steps = 0;
   userState.completedIds = [];
   userState.completedWater = [];
   render();
 });
 
 document.getElementById("resetDayBtn").addEventListener("click", () => {
+  userState.steps = 0;
   userState.completedIds = [];
   userState.completedWater = [];
   render();
@@ -308,6 +392,10 @@ weightInput.addEventListener("input", e => {
   userState.weightKg = Number(e.target.value) || 54;
   render();
 });
+weekInput.addEventListener("input", e => {
+  userState.pregnancyWeek = Math.min(42, Math.max(1, Number(e.target.value) || 22));
+  render();
+});
 wakeInput.addEventListener("change", e => {
   userState.wakeTime = e.target.value;
   render();
@@ -315,6 +403,17 @@ wakeInput.addEventListener("change", e => {
 sleepInput.addEventListener("change", e => {
   userState.sleepTime = e.target.value;
   render();
+});
+stepsInput.addEventListener("input", e => {
+  userState.steps = Math.max(0, Number(e.target.value) || 0);
+  render();
+});
+
+document.querySelectorAll("[data-add-steps]").forEach(btn => {
+  btn.addEventListener("click", () => {
+    userState.steps = (Number(userState.steps) || 0) + Number(btn.dataset.addSteps);
+    render();
+  });
 });
 
 document.querySelectorAll("#tagsGroup .pill").forEach(btn => {

@@ -30,6 +30,10 @@
           <input type="number" id="weightInput" min="40" max="130" />
         </label>
         <label>
+          Týden těhotenství
+          <input type="number" id="weekInput" min="1" max="42" />
+        </label>
+        <label>
           Probuzení
           <input type="time" id="wakeInput" />
         </label>
@@ -42,8 +46,7 @@
       <div class="control-group">
         <span class="group-label">Stav dne</span>
         <div class="pill-group" id="tagsGroup">
-          <button class="pill" data-tag="warm_walk" type="button">Teplo / delší procházka (+300 ml)</button>
-          <button class="pill" data-tag="nausea" type="button">Citlivý žaludek</button>
+          <button class="pill" data-tag="nausea" type="button">Nevolnost</button>
         </div>
       </div>
     </section>
@@ -57,6 +60,26 @@
         <div id="hydrationProgress" class="hydration-total">0 ml</div>
       </div>
       <div id="hydrationSlots" class="hydration-slots"></div>
+    </section>
+
+    <section class="panel">
+      <div class="section-header">
+        <div>
+          <h2>Kroky dnes</h2>
+          <p class="subtitle">Přepiš z aplikace Zdraví nebo přidej ručně</p>
+        </div>
+        <div id="stepsProgress" class="supp-progress">0 / 6 500</div>
+      </div>
+
+      <div class="steps-bar-wrap">
+        <div id="stepsBar" class="steps-bar-fill"></div>
+      </div>
+
+      <div class="steps-controls">
+        <input type="number" id="stepsInput" min="0" step="100" placeholder="Počet kroků" />
+        <button class="pill" data-add-steps="500" type="button">+500</button>
+        <button class="pill" data-add-steps="1000" type="button">+1 000</button>
+      </div>
     </section>
 
     <section class="panel">
